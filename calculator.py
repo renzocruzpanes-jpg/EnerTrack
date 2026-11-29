@@ -1,18 +1,18 @@
 UTILITY_RATES = {
     "BATELEC_I": {
         "name": "BATELEC I (Batangas I)",
-        "base_rate": 6.71,
-        "other_charges": 3.60,
-        "non_vat_charges": 0.00,
-        "vat_rate": 0.12,
-        "fixed_monthly_fee": 5.60
+        "base_rate": 6.9991,
+        "other_charges": 2.3175,
+        "non_vat_charges": 1.2838,
+        "vat_rate": 1.1886,
+        "fixed_monthly_fee": 5.00
     },
     "BATELEC_II": {
         "name": "BATELEC II (Batangas II - Mainland)",
         "base_rate": 6.9724,
         "other_charges": 2.1627,
         "non_vat_charges": 1.5576,
-        "vat_rate": 0.10914,
+        "vat_rate": 1.1123,
         "fixed_monthly_fee": 5.00
     },
     "MERALCO": {
