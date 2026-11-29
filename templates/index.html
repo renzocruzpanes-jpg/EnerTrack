@@ -20,8 +20,8 @@
         <div class="collapse navbar-collapse" id="enertrackNav">
             <ul class="navbar-nav me-auto mb-2 mb-lg-0 small align-items-lg-center gap-lg-1">
                 <li class="nav-item"><a class="nav-link text-white" href="#setupSection">Appliances</a></li>
-                <li class="nav-item"><a class="nav-link text-white" href="#whatIfSection">What-If Analyzer</a></li>
                 <li class="nav-item"><a class="nav-link text-white" href="#simSection">Simulation & Charts</a></li>
+                <li class="nav-item"><a class="nav-link text-white" href="#whatIfSection">What-If Analyzer</a></li>
                 <li class="nav-item"><a class="nav-link text-white" href="#tipsSection">Saving Tips</a></li>
             </ul>
             <div class="d-flex align-items-center gap-3">
@@ -125,7 +125,7 @@
                     </select>
                 </div>
 
-                <!-- Custom Rate Box (Includes Non-VAT pass-through charges) -->
+                <!-- Custom Rate Box -->
                 <div id="customRateBox" class="row g-2 mb-3 p-2 bg-light rounded border d-none">
                     <div class="col-4">
                         <label class="form-label small fw-semibold mb-1">Base (₱/kWh)</label>
@@ -181,9 +181,10 @@
                         <h5 class="fw-bold mb-0">Active Household Appliances</h5>
                         <small class="text-muted no-print">Click any wattage or hours value to edit inline.</small>
                     </div>
-                    <div class="d-flex gap-2 no-print">
+                    <div class="d-flex gap-2 no-print flex-wrap">
                         <button class="btn btn-outline-success btn-sm fw-semibold" onclick="exportCSV()">📥 Export CSV</button>
                         <button class="btn btn-outline-secondary btn-sm fw-semibold" onclick="window.print()">🖨️ Print</button>
+                        <button class="btn btn-outline-primary btn-sm" onclick="resetSampleAppliances()">Reset Sample</button>
                         <button class="btn btn-outline-danger btn-sm" onclick="clearAppliances()">Clear</button>
                     </div>
                 </div>
@@ -265,7 +266,7 @@
             <span class="section-step-badge">Brand / Usage Comparison</span>
         </div>
         <p class="text-muted small mb-3">
-            Compare replacing a single appliance with an inverter model or adjusting its daily hours.
+            Compare replacing a single appliance with an inverter model or adjusting its daily hours, then apply it directly to your list.
         </p>
 
         <div class="row g-2 align-items-end no-print">
@@ -298,7 +299,12 @@
             <div>
                 <strong>Impact Analysis:</strong> <span id="wiSummaryText">Select an appliance above to analyze changes.</span>
             </div>
-            <div class="fw-bold fs-6" id="wiAnnualImpact"></div>
+            <div class="d-flex align-items-center gap-3">
+                <span class="fw-bold fs-6" id="wiAnnualImpact"></span>
+                <button id="applyWhatIfBtn" class="btn btn-success btn-sm fw-semibold no-print" onclick="applyWhatIfToDashboard()">
+                    ✓ Apply to Dashboard
+                </button>
+            </div>
         </div>
     </div>
 
@@ -320,12 +326,13 @@
     const FALLBACK_TIPS = {{ tips | tojson }};
     let lastCalculatedData = null;
 
-    let appliances = [
+    const DEFAULT_SAMPLE_APPLIANCES = [
         { name: "Non-Inverter Aircon (1.0 HP)", watts: 900, hours: 8 },
         { name: "Stand Fan (Standard)", watts: 65, hours: 12 },
         { name: "Refrigerator (Two-Door Inverter)", watts: 120, hours: 24 }
     ];
 
+    let appliances = JSON.parse(JSON.stringify(DEFAULT_SAMPLE_APPLIANCES));
     let usageChart = null;
     let simChart = null;
     let savedProfiles = [];
@@ -566,6 +573,12 @@
         recalculateAll();
     }
 
+    function resetSampleAppliances() {
+        appliances = JSON.parse(JSON.stringify(DEFAULT_SAMPLE_APPLIANCES));
+        recalculateAll();
+        showStatus("Restored default household sample appliances.");
+    }
+
     async function recalculateAll() {
         try {
             const ratePayload = getRatePayload();
@@ -656,9 +669,11 @@
             document.getElementById("wiOldHours").value = "";
             document.getElementById("wiSummaryText").textContent = "Add an appliance to run a What-If comparison.";
             document.getElementById("wiAnnualImpact").textContent = "";
+            document.getElementById("applyWhatIfBtn").classList.add("d-none");
             return;
         }
 
+        document.getElementById("applyWhatIfBtn").classList.remove("d-none");
         appliances.forEach((item, idx) => {
             const opt = document.createElement("option");
             opt.value = idx;
@@ -680,6 +695,28 @@
         document.getElementById("wiNewWatts").value = Math.round(item.watts * 0.6);
         document.getElementById("wiNewHours").value = item.hours;
         runWhatIf();
+    }
+
+    function applyWhatIfToDashboard() {
+        const idx = parseInt(document.getElementById("whatIfSelect").value, 10);
+        if (isNaN(idx) || !appliances[idx]) return;
+
+        const newWatts = parseFloat(document.getElementById("wiNewWatts").value);
+        const newHours = parseFloat(document.getElementById("wiNewHours").value);
+        if (isNaN(newWatts) || newWatts <= 0 || isNaN(newHours) || newHours <= 0 || newHours > 24) {
+            showStatus("Enter valid positive wattage and hours (0.1 to 24) before applying.", "secondary");
+            return;
+        }
+
+        const oldName = appliances[idx].name;
+        appliances[idx].watts = newWatts;
+        appliances[idx].hours = newHours;
+        if (!oldName.includes("(Upgraded)")) {
+            appliances[idx].name = `${oldName} (Upgraded)`;
+        }
+
+        recalculateAll();
+        showStatus(`Applied What-If update to "${appliances[idx].name}"!`);
     }
 
     async function runWhatIf() {
@@ -723,17 +760,27 @@
 
     function updateUsageChart(items) {
         const ctx = document.getElementById("usageChart").getContext("2d");
-        if (usageChart) usageChart.destroy();
-
         const greenPalette = ["#0f5132", "#198754", "#20c997", "#52b788", "#74c69d", "#495057", "#adb5bd"];
+
+        const labels = items.length ? items.map(i => i.name) : ["No Usage"];
+        const values = items.length ? items.map(i => i.kwh) : [1];
+        const colors = items.length ? greenPalette : ["#dee2e6"];
+
+        if (usageChart) {
+            usageChart.data.labels = labels;
+            usageChart.data.datasets[0].data = values;
+            usageChart.data.datasets[0].backgroundColor = colors;
+            usageChart.update("none");
+            return;
+        }
 
         usageChart = new Chart(ctx, {
             type: "doughnut",
             data: {
-                labels: items.length ? items.map(i => i.name) : ["No Usage"],
+                labels: labels,
                 datasets: [{
-                    data: items.length ? items.map(i => i.kwh) : [1],
-                    backgroundColor: items.length ? greenPalette : ["#dee2e6"],
+                    data: values,
+                    backgroundColor: colors,
                     borderWidth: 2,
                     borderColor: "#ffffff"
                 }]
