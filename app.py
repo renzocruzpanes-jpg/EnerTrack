@@ -71,7 +71,6 @@ def generate_personalized_tips(calculated_result):
         return []
 
     dynamic_tips = []
-    # Sort appliances from highest kWh to lowest so the biggest energy hogs appear first
     sorted_apps = sorted(appliances, key=lambda x: x["kwh"], reverse=True)
 
     for app_item in sorted_apps:
@@ -81,7 +80,6 @@ def generate_personalized_tips(calculated_result):
         hours = app_item["hours"]
         cost = app_item["total_cost"]
 
-        # 1. Non-Inverter Aircon -> Inverter Upgrade Tip
         if ("aircon" in lower_name or "ac" in lower_name) and "non-inverter" in lower_name and watts >= 750:
             est_savings = round(cost * 0.35, 2)
             dynamic_tips.append({
@@ -91,8 +89,6 @@ def generate_personalized_tips(calculated_result):
                 "title": f"Upgrade '{name}' to an Inverter Unit",
                 "detail": f"Your {watts}W non-inverter aircon runs {hours} hrs/day (₱{cost:,.2f}/mo). Switching to a 1.0 HP inverter can save ~₱{est_savings:,.2f}/month."
             })
-
-        # 2. Any Aircon with Long Daily Hours -> Thermostat & Timer Tip
         elif ("aircon" in lower_name or "ac" in lower_name) and hours >= 6:
             est_savings = round(cost * 0.15, 2)
             dynamic_tips.append({
@@ -102,8 +98,6 @@ def generate_personalized_tips(calculated_result):
                 "title": f"Set '{name}' to 25°C & Use Sleep Timer",
                 "detail": f"Running for {hours} hrs/day makes this a major load. Raising the thermostat to 25°C and cutting 1 hour via timer saves ~₱{est_savings:,.2f}/month."
             })
-
-        # 3. Standard Stand Fan -> DC Inverter Fan Tip
         elif "fan" in lower_name and watts >= 55 and hours >= 8:
             est_savings = round(cost * (1 - (30 / watts)), 2)
             dynamic_tips.append({
@@ -113,8 +107,6 @@ def generate_personalized_tips(calculated_result):
                 "title": f"Switch '{name}' to a 30W DC Fan",
                 "detail": f"At {watts}W for {hours} hrs/day, replacing this with a 30W DC inverter fan cuts its cost by more than half (~₱{est_savings:,.2f}/month saved)."
             })
-
-        # 4. Old / High-Wattage Refrigerator -> Efficiency Check
         elif ("fridge" in lower_name or "refrigerator" in lower_name) and watts >= 150:
             est_savings = round(cost * 0.30, 2)
             dynamic_tips.append({
@@ -124,8 +116,6 @@ def generate_personalized_tips(calculated_result):
                 "title": f"Check Door Seals & Coils on '{name}'",
                 "detail": f"Continuous 24/7 draw at {watts}W costs ₱{cost:,.2f}/mo. Keep 3 inches of back clearance, or consider an inverter model to save ~₱{est_savings:,.2f}/month."
             })
-
-        # 5. Rice Cooker -> Keep Warm Warning
         elif "rice cooker" in lower_name and hours >= 2:
             est_savings = round(cost * 0.50, 2)
             dynamic_tips.append({
@@ -135,8 +125,6 @@ def generate_personalized_tips(calculated_result):
                 "title": f"Unplug '{name}' After Cooking",
                 "detail": f"You logged {hours} hrs/day—if part of that is 'Keep Warm' mode, unplugging after cooking saves ~₱{est_savings:,.2f}/month."
             })
-
-        # 6. High-Wattage Heating Appliances (Iron, Kettle, Heater)
         elif watts >= 1000 and hours >= 0.5:
             est_savings = round(cost * 0.20, 2)
             dynamic_tips.append({
@@ -146,8 +134,6 @@ def generate_personalized_tips(calculated_result):
                 "title": f"Batch Usage for '{name}' ({watts}W)",
                 "detail": f"High-wattage heating elements spike demand during startup. Batching usage into fewer sessions saves ~₱{est_savings:,.2f}/month."
             })
-
-        # 7. Work/Entertainment Devices Left On Long Hours
         elif any(k in lower_name for k in ["desktop", "pc", "tv", "monitor", "computer", "laptop"]) and hours >= 6:
             est_savings = round(cost * 0.25, 2)
             dynamic_tips.append({
@@ -158,7 +144,6 @@ def generate_personalized_tips(calculated_result):
                 "detail": f"Running {hours} hrs/day costs ₱{cost:,.2f}/mo. Enabling 10-minute sleep timers and lowering brightness saves ~₱{est_savings:,.2f}/month."
             })
 
-    # Fallback general tips if user has fewer than 3 specific matches
     if len(dynamic_tips) < 3:
         for fallback in ENERGY_TIPS:
             if len(dynamic_tips) >= 6:
@@ -259,8 +244,7 @@ def api_calculate():
             appliances=data.get("appliances", []),
             utility_code=data.get("utility_code", "BATELEC_II"),
             custom_rate=data.get("custom_rate"),
-            days=int(data.get("days", 30)),
-            dormmates=int(data.get("dormmates", 2))
+            days=int(data.get("days", 30))
         )
         result["tips"] = generate_personalized_tips(result)
         return jsonify(result)
@@ -278,8 +262,7 @@ def api_simulate():
             saving_appliances=data.get("saving_appliances", []),
             utility_code=data.get("utility_code", "BATELEC_II"),
             custom_rate=data.get("custom_rate"),
-            days=int(data.get("days", 30)),
-            dormmates=int(data.get("dormmates", 2))
+            days=int(data.get("days", 30))
         )
         return jsonify(result)
     except (ValueError, TypeError) as e:

@@ -20,12 +20,10 @@ EnerTrack/
 ├── requirements.txt
 ├── templates/
 │   ├── index.html
-│   ├── dorm.html
 │   ├── login.html
 │   └── register.html
 └── static/
     └── css/
         ├── dashboard.css
-        ├── dorm.css
-        ├── auth.css
+        ├── register.css
         └── login.css
