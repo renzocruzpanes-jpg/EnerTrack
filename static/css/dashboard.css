@@ -123,6 +123,20 @@ body {
     font-size: 0.8rem;
 }
 
+html {
+    scroll-behavior: smooth;
+}
+
+#setupSection,
+#simSection {
+    scroll-margin-top: 50px;
+}
+
+#whatIfSection,
+#tipsSection {
+    scroll-margin-top: 74px;
+}
+
 /* Print Layout */
 @media print {
     * {
